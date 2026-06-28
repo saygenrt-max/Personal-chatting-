@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ROFIQUL CHAT</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+        
+        /* বডি ফিক্সড রাখা হয়েছে */
+        body { 
+            position: fixed; 
+            width: 100%; 
+            height: 100%; 
+            background: #f0f2f5; 
+            overflow: hidden; 
+        }
+        
+        .chat-container { 
+            display: flex; flex-direction: column; width: 100%; height: 100%; max-width: 500px; margin: auto; background: white; 
+        }
+
+        .fixed-header { background: white; border-bottom: 2px solid #f0f2f5; flex-shrink: 0; }
+        .chat-header { padding: 12px; background: #007bff; color: white; text-align: center; font-weight: bold; font-size: 16px; }
+        .profile-section { text-align: center; padding: 8px; }
+        .profile-img { width: 60px; height: 60px; border-radius: 50%; border: 2px solid #007bff; object-fit: cover; }
+
+        .chat-messages { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        
+        .message { max-width: 80%; padding: 10px; border-radius: 15px; font-size: 14px; display: flex; align-items: center; position: relative; }
+        .received { background: #e4e6eb; align-self: flex-start; }
+        .sent { background: #007bff; color: white; align-self: flex-end; }
+        .btn-action { cursor: pointer; margin-left: 8px; border: none; background: none; color: #ffcccc; font-weight: bold; font-size: 16px; }
+
+        /* ইনপুট বক্সের নতুন স্টাইল - কিবোর্ড আসলেও এটি নিচে আটকে থাকবে */
+        .chat-input { 
+            padding: 10px; display: flex; border-top: 1px solid #ddd; background: #fff; 
+            width: 100%;
+        }
+        input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 25px; outline: none; }
+        button#send-btn { background: #007bff; color: white; border: none; padding: 0 20px; margin-left: 8px; border-radius: 25px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="fixed-header">
+        <div class="chat-header">ROFIQUL PERSONAL CHAT</div>
+        <div class="profile-section">
+            <img src="https://i.postimg.cc/7ZMjwYJc/team-1.jpg" alt="Profile" class="profile-img">
+        </div>
+    </div>
+    
+    <div class="chat-messages" id="chat-messages"></div>
+    
+    <div class="chat-input">
+        <input type="text" id="msg-input" placeholder="মেসেজ লিখুন...">
+        <button id="send-btn">পাঠান</button>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, onChildRemoved, onChildChanged, remove, update } from "https://www.gstatic.com/firebasejs/9.0.0/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDBXtB2IRXu8y_HOvT0oLOfAIACTR_WgNg",
+        databaseURL: "https://live-chat-8c6df-default-rtdb.firebaseio.com",
+        projectId: "live-chat-8c6df"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    let myId = localStorage.getItem('myChatId') || 'user_' + Date.now();
+    localStorage.setItem('myChatId', myId);
+
+    const chatRef = ref(db, 'messages');
+    const msgInput = document.getElementById('msg-input');
+    
+    document.getElementById('send-btn').addEventListener('click', () => {
+        if(msgInput.value.trim() !== "") {
+            push(chatRef, { text: msgInput.value, sender: myId });
+            msgInput.value = '';
+        }
+    });
+
+    onChildAdded(chatRef, (data) => {
+        const msg = data.val();
+        const div = document.createElement('div');
+        div.className = `message ${msg.sender === myId ? 'sent' : 'received'}`;
+        div.id = data.key;
+        div.innerHTML = `<span>${msg.text}</span>`;
+
+        if (msg.sender === myId) {
+            const editBtn = document.createElement('button');
+            editBtn.innerHTML = "✎"; editBtn.className = "btn-action";
+            editBtn.onclick = () => {
+                const newText = prompt("সংশোধন করুন:", msg.text);
+                if (newText) update(ref(db, 'messages/' + data.key), { text: newText });
+            };
+            const delBtn = document.createElement('button');
+            delBtn.innerHTML = "×"; delBtn.className = "btn-action";
+            delBtn.onclick = () => remove(ref(db, 'messages/' + data.key));
+            div.appendChild(editBtn); div.appendChild(delBtn);
+        }
+        const msgArea = document.getElementById('chat-messages');
+        msgArea.appendChild(div);
+        msgArea.scrollTop = msgArea.scrollHeight;
+    });
+
+    onChildChanged(chatRef, (data) => {
+        document.getElementById(data.key).querySelector('span').innerText = data.val().text;
+    });
+
+    onChildRemoved(chatRef, (data) => {
+        document.getElementById(data.key).remove();
+    });
+</script>
+</body>
+</html>
